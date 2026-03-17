@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Inventory Admin</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<style>
+body{background:#f4f6f9;}
+
+.sidebar{
+position:fixed;
+left:0;
+top:0;
+width:220px;
+height:100vh;
+background:#212529;
+color:white;
+padding:20px;
+}
+
+.sidebar a{
+color:white;
+display:block;
+margin:15px 0;
+text-decoration:none;
+}
+
+.main{
+margin-left:220px;
+padding:20px;
+}
+.card{border-radius:15px;}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+<h4>Inventory</h4>
+<hr>
+<a href="#">Dashboard</a>
+<a href="#">Products</a>
+<a href="#">Users</a>
+<a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<h3>Admin Dashboard</h3>
+
+<div class="row mb-4">
+<div class="col">
+<div class="card p-3 shadow">Total Products <h4 id="totalProducts">0</h4></div>
+</div>
+<div class="col">
+<div class="card p-3 shadow">Total Stock <h4 id="totalStock">0</h4></div>
+</div>
+</div>
+
+<canvas id="chart"></canvas>
+
+<hr>
+
+<div class="card p-3 shadow mt-4">
+
+<button class="btn btn-success mb-3" data-bs-toggle="modal" data-bs-target="#productModal">+ Add Product</button>
+
+<hr>
+
+<table class="table">
+<thead>
+<tr><th>Name</th><th>Image</th><th>Price</th><th>Qty</th><th>Cat</th><th>Action</th></tr>
+</thead>
+<tbody id="data"></tbody>
+</table>
+
+</div>
+
+</div>
+
+<script>
+
+const role=localStorage.getItem("role");
+if(role!=="admin") window.location="index.html";
+
+function logout(){
+localStorage.clear();
+window.location="index.html";
+}
+
+document.getElementById("productForm")?.addEventListener("submit", function(e){
+	e.preventDefault();
+
+	const form = new FormData(this);
+
+	fetch("/api/products",{
+		method: "POST",
+		body: form
+	}).then(()=>{
+		showToast("Product Added");
+		this.reset();
+		var modalEl = document.getElementById('productModal');
+		var modal = bootstrap.Modal.getInstance(modalEl);
+		if(modal) modal.hide();
+		load();
+	});
+});
+
+function del(id){
+fetch("/api/products/"+id,{method:"DELETE"}).then(()=>load());
+}
+
+function load(){
+fetch("/api/products")
+.then(r=>r.json())
+.then(d=>{
+data.innerHTML="";
+let total=0;
+
+	d.forEach(p=>{
+		total+=Number(p.quantity);
+		data.innerHTML+=`
+<tr>
+<td>${p.name}</td>
+<td><img src="/uploads/${p.image || ''}" width="40"></td>
+<td>${p.price}</td>
+<td>${p.quantity}</td>
+<td>${p.category}</td>
+<td><button onclick="del('${p._id}')" class="btn btn-danger btn-sm">Delete</button></td>
+</tr>`;
+	});
+
+totalProducts.innerText=d.length;
+totalStock.innerText=total;
+
+new Chart(chart,{
+type:'bar',
+data:{labels:d.map(x=>x.name),
+datasets:[{data:d.map(x=>x.quantity)}]}
+});
+});
+}
+
+load();
+
+</script>
+
+<!-- Product Modal -->
+<div class="modal fade" id="productModal">
+<div class="modal-dialog">
+<div class="modal-content p-3">
+
+<h5>Add Product</h5>
+
+<form id="productForm">
+<input class="form-control mb-2" name="name" placeholder="Name">
+<input class="form-control mb-2" name="price" placeholder="Price">
+<input class="form-control mb-2" name="quantity" placeholder="Quantity">
+<input class="form-control mb-2" name="category" placeholder="Category">
+<input type="file" class="form-control mb-2" name="image">
+
+<button class="btn btn-success w-100">Save</button>
+</form>
+
+</div>
+</div>
+</div>
+
+<!-- Toast -->
+<div class="toast position-fixed bottom-0 end-0 p-3" id="toast">
+	<div class="toast-body bg-success text-white">Done</div>
+</div>
+
+<script>
+function showToast(msg){
+	document.querySelector(".toast-body").innerText=msg;
+	new bootstrap.Toast(document.getElementById("toast")).show();
+}
+</script>
+
+</body>
+</html>
